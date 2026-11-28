@@ -245,14 +245,21 @@
       rule("hoverPreviews", "ytm-shorts-lockup-view-model a",
         "pointer-events: none !important"),
     action: function () {
-      var preview = document.querySelector("ytd-video-preview");
-      if (!preview) return;
-      var videos = preview.querySelectorAll("video");
-      for (var i = 0; i < videos.length; i += 1) {
-        try {
-          if (!videos[i].paused) videos[i].pause();
-        } catch (error) {
-          /* ignore */
+      /* the inline hover preview plus the channel-page featured-video
+       * player (#c4-player), which autoplays muted on page load and
+       * reads as "a preview shows up on hover" (user report). The main
+       * watch player (#movie_player) is deliberately untouched. */
+      var players = document.querySelectorAll(
+        "ytd-video-preview, ytd-channel-video-player-renderer"
+      );
+      for (var i = 0; i < players.length; i += 1) {
+        var videos = players[i].querySelectorAll("video");
+        for (var j = 0; j < videos.length; j += 1) {
+          try {
+            if (!videos[j].paused) videos[j].pause();
+          } catch (error) {
+            /* ignore */
+          }
         }
       }
     }
