@@ -14,7 +14,7 @@
   var profilesMod = globalThis.YCB.profiles;
   var watchtimeMod = globalThis.YCB.watchtime;
 
-  var DEFAULTS = { profiles: null, blockedChannels: [], captchaEnabled: false, settingsGate: "none", timerSeconds: 120, captchaLength: 32, unlockMinutes: 5, behavior: {}, showBlockButtons: true, timeTrackingEnabled: false };
+  var DEFAULTS = { profiles: null, blockedChannels: [], captchaEnabled: false, settingsGate: "none", timerSeconds: 120, captchaLength: 32, unlockMinutes: 5, behavior: {}, showBlockButtons: true, timeTrackingEnabled: false, thumbnailMode: "off" };
 
   /* Unhook-style YouTube behavior toggles. Off by default; content-script
    * wiring lives in src/content/behaviors-*.js. `parent` marks a feature
@@ -167,6 +167,9 @@
         ? Number(stored.timerSeconds)
         : 120,
       timeTrackingEnabled: stored.timeTrackingEnabled === true,
+      thumbnailMode: ["off", "desaturated", "grayscale", "hidden"].indexOf(stored.thumbnailMode) >= 0
+        ? stored.thumbnailMode
+        : "off",
       behavior: normalizeBehavior(stored.behavior)
     };
   }
@@ -186,6 +189,7 @@
       settingsGate: settings.gate,
       captchaEnabled: settings.gate === "captcha", /* legacy readers */
       timerSeconds: settings.timerSeconds,
+      thumbnailMode: settings.thumbnailMode,
       showBlockButtons: settings.showBlockButtons,
       captchaLength: settings.captchaLength,
       unlockMinutes: settings.unlockMinutes,
@@ -708,6 +712,44 @@
     return li;
   }
 
+  var THUMBNAIL_MODES = [
+    { value: "off", label: "Normal" },
+    { value: "desaturated", label: "Desaturated" },
+    { value: "grayscale", label: "Grayscale" },
+    { value: "hidden", label: "Hidden" }
+  ];
+
+  /* One dropdown, one storage enum: the thumbnail modes are exclusive by
+   * construction (no grayscale while hidden). */
+  function thumbnailModeRow() {
+    var li = document.createElement("li");
+    var label = document.createElement("label");
+    label.className = "behavior-row";
+    var span = document.createElement("span");
+    span.className = "behavior-label";
+    span.textContent = "Thumbnails";
+    var select = document.createElement("select");
+    select.className = "group-select";
+    select.setAttribute("aria-label", "Thumbnail appearance");
+    THUMBNAIL_MODES.forEach(function (mode) {
+      var option = document.createElement("option");
+      option.value = mode.value;
+      option.textContent = mode.label;
+      select.appendChild(option);
+    });
+    select.value = settings.thumbnailMode;
+    select.addEventListener("change", function () {
+      settings.thumbnailMode = THUMBNAIL_MODES.some(function (m) { return m.value === select.value; })
+        ? select.value
+        : "off";
+      saveSettings();
+    });
+    label.appendChild(span);
+    label.appendChild(select);
+    li.appendChild(label);
+    return li;
+  }
+
   function renderBehavior() {
     BEHAVIOR_GROUPS.forEach(function (group) {
       var list = app.querySelector("#" + group.listId);
@@ -729,7 +771,10 @@
           });
         }
       });
-      if (group.id === "home") list.appendChild(pillToggleRow());
+      if (group.id === "home") {
+        list.appendChild(thumbnailModeRow());
+        list.appendChild(pillToggleRow());
+      }
     });
   }
 

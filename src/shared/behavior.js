@@ -46,7 +46,10 @@
     "hoverPreviews",
     "squareThumbnails",
     "hoverHighlight",
-    "blockShiftN"
+    "blockShiftN",
+    "desaturateThumbnails",
+    "grayscaleThumbnails",
+    "hideThumbnails"
   ];
 
   var specs = Object.create(null);

@@ -11,8 +11,9 @@ const b = sandbox.YCB.behavior;
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test("IDS holds the behavior ids", () => {
-  assert.equal(b.IDS.length, 25);
-  for (const id of ["homeFeed", "shorts", "autoplay", "annotations", "moreFromYouTube"]) {
+  assert.equal(b.IDS.length, 28);
+  for (const id of ["homeFeed", "shorts", "autoplay", "annotations", "moreFromYouTube",
+    "desaturateThumbnails", "grayscaleThumbnails", "hideThumbnails"]) {
     assert.ok(b.IDS.indexOf(id) !== -1, id);
   }
 });
@@ -67,4 +68,15 @@ test("matchesInaptShelfTitle is anchored and whitespace tolerant", () => {
   assert.equal(b.matchesInaptShelfTitle("People also watched more of this"), false);
   assert.equal(b.matchesInaptShelfTitle(""), false);
   assert.equal(b.matchesInaptShelfTitle(null), false);
+});
+
+test("thumbnail mode ids are registrable and groupless", () => {
+  const source = readFileSync(new URL("../../src/content/behaviors-extra.js", import.meta.url), "utf8");
+  vm.runInContext(source, sandbox, { filename: "behaviors-extra.js" });
+  for (const id of ["desaturateThumbnails", "grayscaleThumbnails", "hideThumbnails"]) {
+    const spec = b.allSpecs().find((s) => s.id === id);
+    assert.ok(spec, id + " registered");
+    assert.equal(spec.group, null);
+    assert.ok(spec.css.includes(id), id + " css is attribute-gated");
+  }
 });

@@ -275,6 +275,39 @@
   });
 
   /* ------------------------------------------------------------------ *
+   * Thumbnail appearance modes. Exactly one is enabled at a time; the
+   * mode lives in storage.local.thumbnailMode and blocker.js derives the
+   * single enabled id from it, so these can never conflict (no grayscale
+   * while hidden). Ungrouped on purpose: the dropdown is the control.
+   * CPU note: hidden is cheapest (display:none, no paint); grayscale and
+   * desaturated are the same cost (one GPU filter pass per thumbnail).
+   * ------------------------------------------------------------------ */
+  var THUMBNAIL_IMAGE_NODES = [
+    "a#thumbnail",
+    "ytd-thumbnail",
+    "ytd-mini-thumbnail-renderer",
+    ".ytLockupViewModelContentImage",
+    "ytm-shorts-lockup-view-model .shortsLockupViewModelHost"
+  ];
+
+  registry.register({
+    id: "desaturateThumbnails",
+    css: cssFor("desaturateThumbnails", THUMBNAIL_IMAGE_NODES,
+      "filter: saturate(0.35) !important")
+  });
+
+  registry.register({
+    id: "grayscaleThumbnails",
+    css: cssFor("grayscaleThumbnails", THUMBNAIL_IMAGE_NODES,
+      "filter: grayscale(1) !important")
+  });
+
+  registry.register({
+    id: "hideThumbnails",
+    css: cssFor("hideThumbnails", THUMBNAIL_IMAGE_NODES)
+  });
+
+  /* ------------------------------------------------------------------ *
    * annotations — legacy annotations are gone from YouTube (2019), so this
    * maps to the modern info-card teasers in the player. End-screen cards
    * (.ytp-ce-*) are a separate behavior (endScreenCards). Legacy rules are

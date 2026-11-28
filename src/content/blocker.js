@@ -120,6 +120,27 @@
     else root.removeAttribute(BEHAVIOR_ATTR);
   }
 
+  /* Thumbnail appearance: one storage enum drives exactly one behavior id
+   * (registered in behaviors-extra.js), so the modes can never combine. */
+  var THUMBNAIL_MODE_IDS = {
+    hidden: "hideThumbnails",
+    grayscale: "grayscaleThumbnails",
+    desaturated: "desaturateThumbnails"
+  };
+
+  function applyThumbnailMode(mode) {
+    var ids = ["hideThumbnails", "grayscaleThumbnails", "desaturateThumbnails"];
+    for (var i = 0; i < ids.length; i += 1) {
+      if (state.behavior[ids[i]]) {
+        state.behavior[ids[i]] = false;
+        clearOff(ids[i]);
+      }
+    }
+    var id = THUMBNAIL_MODE_IDS[mode];
+    if (id) state.behavior[id] = true;
+    applyBehavior();
+  }
+
   function behaviorCtx() {
     return {
       markOff: markOff,
@@ -956,7 +977,7 @@
 
   injectStyle();
 
-  var STORAGE_DEFAULTS = { profiles: null, blockedChannels: [], behavior: {}, behaviorGroups: {}, showBlockButtons: true, watchTime: null, timeTrackingEnabled: false };
+  var STORAGE_DEFAULTS = { profiles: null, blockedChannels: [], behavior: {}, behaviorGroups: {}, showBlockButtons: true, watchTime: null, timeTrackingEnabled: false, thumbnailMode: "off" };
 
   chrome.storage.local.get(STORAGE_DEFAULTS, function (stored) {
     state.profiles = profilesMod.migrate(stored);
@@ -966,6 +987,7 @@
     state.watchTime = watchtimeMod.normalize(stored.watchTime);
     state.timeTrackingEnabled = stored.timeTrackingEnabled === true;
     state.ready = true;
+    applyThumbnailMode(stored.thumbnailMode);
     scan();
   });
 
@@ -976,7 +998,11 @@
       if (!state.showBlockButtons) removeBlockButtons();
       scheduleScan();
     }
-    if (!changes.profiles && !changes.blockedChannels && !changes.behavior && !changes.behaviorGroups && !changes.watchTime && !changes.timeTrackingEnabled) return;
+      if (changes.thumbnailMode) {
+        applyThumbnailMode(changes.thumbnailMode.newValue);
+        scheduleScan();
+      }
+      if (!changes.profiles && !changes.blockedChannels && !changes.behavior && !changes.behaviorGroups && !changes.watchTime && !changes.timeTrackingEnabled) return;
     chrome.storage.local.get(STORAGE_DEFAULTS, function (fresh) {
       if (changes.profiles || changes.blockedChannels) {
         state.profiles = profilesMod.migrate(fresh);
@@ -987,6 +1013,9 @@
       }
       if (changes.timeTrackingEnabled) {
         state.timeTrackingEnabled = fresh.timeTrackingEnabled === true;
+      }
+      if (changes.thumbnailMode) {
+        applyThumbnailMode(fresh.thumbnailMode);
       }
       if (changes.behavior || changes.behaviorGroups) {
         state.behavior = behaviorMod.normalizeBehavior(fresh.behavior);

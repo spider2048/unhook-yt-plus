@@ -29,3 +29,4 @@
 ## Follow-ups from testing
 
 - [x] Thumbnails were not exactly square (4px rounding left); now 0px, verified all 0px on the home feed.
+- [x] Thumbnails too attractive: three exclusive appearance modes in a dropdown on the "Home and search" card (Normal / Desaturated / Grayscale / Hidden). One storage enum, so modes can never combine. Hidden is the cheapest on CPU; the two filters cost the same.
