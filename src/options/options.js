@@ -13,7 +13,7 @@
   var captcha = globalThis.YCB.captcha;
   var profilesMod = globalThis.YCB.profiles;
 
-  var DEFAULTS = { profiles: null, blockedChannels: [], captchaEnabled: false, settingsGate: "none", timerSeconds: 120, captchaLength: 32, unlockMinutes: 5, behavior: {}, showBlockButtons: true, thumbnailMode: "off" };
+  var DEFAULTS = { profiles: null, blockedChannels: [], captchaEnabled: false, settingsGate: "none", timerSeconds: 120, captchaLength: 32, unlockMinutes: 5, behavior: {}, showBlockButtons: true, thumbnailMode: "grayscale" };
 
   /* Unhook-style YouTube behavior toggles. Off by default; content-script
    * wiring lives in src/content/behaviors-*.js. `parent` marks a feature
@@ -167,7 +167,7 @@
         : 120,
       thumbnailMode: ["off", "desaturated", "grayscale", "hidden"].indexOf(stored.thumbnailMode) >= 0
         ? stored.thumbnailMode
-        : "off",
+        : "grayscale",
       behavior: normalizeBehavior(stored.behavior)
     };
   }

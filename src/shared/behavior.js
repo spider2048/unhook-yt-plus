@@ -62,12 +62,30 @@
     return text(value).replace(/\s+/g, " ").trim();
   }
 
+  /** Fresh-install defaults: a sensible decluttered YouTube out of the box.
+   * Only used when nothing is configured yet (absent or empty object); once
+   * the user flips any toggle, their stored object wins key by key. */
+  var DEFAULT_ON = {
+    recommended: true,
+    fundraiser: true,
+    endScreenFeed: true,
+    endScreenCards: true,
+    blockShiftN: true,
+    shorts: true,
+    mixes: true,
+    inaptSearch: true,
+    squareThumbnails: true,
+    notifications: true,
+    exploreTrending: true,
+    moreFromYouTube: true
+  };
+
   /** Coerce a stored behavior object into {id: strictBoolean}; unknown keys drop. */
   function normalizeBehavior(raw) {
+    var configured = raw && typeof raw === "object" && Object.keys(raw).length > 0;
     var out = {};
-    var source = raw && typeof raw === "object" ? raw : {};
     for (var i = 0; i < IDS.length; i += 1) {
-      out[IDS[i]] = source[IDS[i]] === true;
+      out[IDS[i]] = configured ? raw[IDS[i]] === true : DEFAULT_ON[IDS[i]] === true;
     }
     return out;
   }
@@ -168,6 +186,7 @@
   root.YCB.behavior = {
     IDS: IDS,
     GROUPS: GROUPS,
+    DEFAULT_ON: DEFAULT_ON,
     normalizeGroups: normalizeGroups,
     normalizeBehavior: normalizeBehavior,
     register: register,

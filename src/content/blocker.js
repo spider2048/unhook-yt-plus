@@ -900,7 +900,7 @@
 
   injectStyle();
 
-  var STORAGE_DEFAULTS = { profiles: null, blockedChannels: [], behavior: {}, behaviorGroups: {}, showBlockButtons: true, thumbnailMode: "off" };
+  var STORAGE_DEFAULTS = { profiles: null, blockedChannels: [], behavior: {}, behaviorGroups: {}, showBlockButtons: true, thumbnailMode: "grayscale" };
 
   chrome.storage.local.get(STORAGE_DEFAULTS, function (stored) {
     state.profiles = profilesMod.migrate(stored);

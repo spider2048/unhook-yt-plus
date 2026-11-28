@@ -25,7 +25,21 @@ test("normalizeBehavior keeps strict booleans and drops unknown keys", () => {
   assert.deepEqual(plain(out.autoplay), false);
   assert.equal("bogus" in out, false);
   assert.equal(Object.keys(out).length, b.IDS.length);
-  assert.deepEqual(plain(b.normalizeBehavior(null)), plain(b.normalizeBehavior({})));
+});
+
+test("unconfigured behavior falls back to the fresh-install defaults", () => {
+  const fromNull = b.normalizeBehavior(null);
+  const fromEmpty = b.normalizeBehavior({});
+  assert.deepEqual(plain(fromNull), plain(fromEmpty));
+  const expectedOn = ["recommended", "fundraiser", "endScreenFeed", "endScreenCards",
+    "blockShiftN", "shorts", "mixes", "inaptSearch", "squareThumbnails",
+    "notifications", "exploreTrending", "moreFromYouTube"];
+  for (const id of b.IDS) {
+    assert.equal(fromNull[id], expectedOn.includes(id), id);
+  }
+  // an explicit stored object always wins over the defaults
+  const explicit = b.normalizeBehavior(Object.fromEntries(b.IDS.map((id) => [id, false])));
+  for (const id of b.IDS) assert.equal(explicit[id], false, id);
 });
 
 test("register validates ids, keeps first registration, and rejects duplicates", () => {
