@@ -14,7 +14,7 @@
   var profilesMod = globalThis.YCB.profiles;
   var watchtimeMod = globalThis.YCB.watchtime;
 
-  var DEFAULTS = { profiles: null, blockedChannels: [], captchaEnabled: false, captchaLength: 32, unlockMinutes: 5, behavior: {}, showBlockButtons: true };
+  var DEFAULTS = { profiles: null, blockedChannels: [], captchaEnabled: false, settingsGate: "none", timerSeconds: 120, captchaLength: 32, unlockMinutes: 5, behavior: {}, showBlockButtons: true, timeTrackingEnabled: false };
 
   /* Unhook-style YouTube behavior toggles. Off by default; content-script
    * wiring lives in src/content/behaviors-*.js. `parent` marks a feature
@@ -61,6 +61,15 @@
   var MAX_ATTEMPTS = 3;
   var COOLDOWN_MS = 60 * 1000;
   var UNLOCK_CHOICES = [1, 5, 15, 60];
+  var TIMER_CHOICES = [30, 60, 120, 300];
+  var TIMER_MESSAGES = [
+    "Take a deep breath.",
+    "Look away from the screen for a moment.",
+    "Stretch your shoulders. Unclench your jaw.",
+    "Drink some water.",
+    "Count ten slow breaths.",
+    "The urge passes. It always does."
+  ];
 
   var app = document.getElementById("app");
   var gateTemplate = document.getElementById("gate-template");
@@ -149,6 +158,15 @@
       unlockMinutes: UNLOCK_CHOICES.indexOf(Number(stored.unlockMinutes)) >= 0
         ? Number(stored.unlockMinutes)
         : 5,
+      /* Gate choice for the settings page. Legacy captchaEnabled maps to
+       * the captcha gate so nobody's existing lock silently disappears. */
+      gate: stored.settingsGate === "captcha" || stored.settingsGate === "timer"
+        ? stored.settingsGate
+        : (stored.captchaEnabled === true ? "captcha" : "none"),
+      timerSeconds: TIMER_CHOICES.indexOf(Number(stored.timerSeconds)) >= 0
+        ? Number(stored.timerSeconds)
+        : 120,
+      timeTrackingEnabled: stored.timeTrackingEnabled === true,
       behavior: normalizeBehavior(stored.behavior)
     };
   }
@@ -165,7 +183,9 @@
   function saveSettings() {
     return chrome.storage.local.set({
       profiles: settings.profiles,
-      captchaEnabled: settings.captchaEnabled,
+      settingsGate: settings.gate,
+      captchaEnabled: settings.gate === "captcha", /* legacy readers */
+      timerSeconds: settings.timerSeconds,
       showBlockButtons: settings.showBlockButtons,
       captchaLength: settings.captchaLength,
       unlockMinutes: settings.unlockMinutes,
@@ -266,7 +286,11 @@
 
   function renderGate() {
     stopTimers();
-    if (!settings.captchaEnabled) {
+    if (settings.gate === "timer") {
+      renderTimerGate();
+      return;
+    }
+    if (settings.gate !== "captcha") {
       renderSettings();
       return;
     }
@@ -379,6 +403,46 @@
     getCooldownUntil().then(function (until) {
       if (until) startCooldown(until);
     });
+  }
+
+  /* Urge timer gate: the settings open when the countdown runs out, and
+   * losing window focus resets it. No cooldown, no code, just a pause that
+   * is long enough for the urge to open settings to pass. */
+  function renderTimerGate() {
+    stopTimers();
+    app.replaceChildren(document.getElementById("timer-template").content.cloneNode(true));
+
+    var count = app.querySelector("#timer-count");
+    var msg = app.querySelector("#timer-msg");
+    var deadline = Date.now() + settings.timerSeconds * 1000;
+    var msgIndex = 0;
+
+    function resetTimer() {
+      deadline = Date.now() + settings.timerSeconds * 1000;
+      msgIndex = (msgIndex + 1) % TIMER_MESSAGES.length;
+      msg.textContent = TIMER_MESSAGES[msgIndex];
+    }
+
+    function tick() {
+      if (!app.querySelector("#timer-count")) {
+        stopTimers();
+        return;
+      }
+      var left = deadline - Date.now();
+      if (left <= 0) {
+        stopTimers();
+        window.removeEventListener("blur", resetTimer);
+        chrome.storage.session.set({
+          [LOCK_KEY]: { until: Date.now() + settings.unlockMinutes * 60 * 1000 }
+        }).then(renderSettings);
+        return;
+      }
+      count.textContent = formatDuration(left);
+    }
+
+    window.addEventListener("blur", resetTimer);
+    tick();
+    timers.cooldown = setInterval(tick, 250); /* reuse the one interval slot */
   }
 
   /* --------------------------------------------------------------- settings */
@@ -712,7 +776,7 @@
         button.addEventListener("click", function () {
           var target = button.getAttribute("data-nav");
           activateSection(target);
-          if (target === "time") renderTimeTracking();
+          if (target === "time" && settings.timeTrackingEnabled) renderTimeTracking();
           if (location.hash !== "#" + target) {
             history.replaceState(null, "", "#" + target);
           }
@@ -746,8 +810,14 @@
     renderProfileEditor();
     renderList();
     renderSurfaceOptions();
-    renderTimeTracking();
-    bindTimeTracking();
+    /* Time tracking is disabled for now: nothing renders unless the flag
+     * is flipped back on in storage. */
+    var timeNav = app.querySelector('.side-item[data-nav="time"]');
+    if (timeNav) timeNav.hidden = !settings.timeTrackingEnabled;
+    if (settings.timeTrackingEnabled) {
+      renderTimeTracking();
+      bindTimeTracking();
+    }
     renderBehavior();
     bindGroupSelects();
     bindNav();
@@ -845,14 +915,24 @@
       addInput.focus();
     });
 
-    var captchaSwitch = app.querySelector("#captcha-enabled");
-    if (captchaSwitch) {
-      captchaSwitch.checked = settings.captchaEnabled === true;
-      captchaSwitch.addEventListener("change", function (event) {
-        settings.captchaEnabled = !!event.target.checked;
+    var gateSelect = app.querySelector("#settings-gate");
+    var lengthField = app.querySelector("#captcha-length-field");
+    var timerField = app.querySelector("#timer-seconds-field");
+    if (gateSelect) {
+      gateSelect.value = settings.gate;
+      gateSelect.addEventListener("change", function () {
+        settings.gate = gateSelect.value === "captcha" || gateSelect.value === "timer"
+          ? gateSelect.value
+          : "none";
         saveSettings();
+        syncGateFields();
       });
     }
+    function syncGateFields() {
+      if (lengthField) lengthField.hidden = settings.gate !== "captcha";
+      if (timerField) timerField.hidden = settings.gate !== "timer";
+    }
+    syncGateFields();
 
     lengthSelect.value = String(settings.captchaLength);
     lengthSelect.addEventListener("change", function () {
@@ -867,12 +947,22 @@
       saveSettings();
     });
 
+    var timerSelect = app.querySelector("#timer-seconds");
+    if (timerSelect) {
+      timerSelect.value = String(settings.timerSeconds);
+      timerSelect.addEventListener("change", function () {
+        var value = Number(timerSelect.value);
+        settings.timerSeconds = TIMER_CHOICES.indexOf(value) >= 0 ? value : 120;
+        saveSettings();
+      });
+    }
+
     app.querySelector("#lock-now").addEventListener("click", async function () {
       await chrome.storage.session.remove(LOCK_KEY);
       renderGate();
     });
 
-    if (!settings.captchaEnabled) return; // no gate: skip the lock timer entirely
+    if (settings.gate === "none") return; // no gate: skip the lock timer entirely
     getUnlock().then(function (unlock) {
       if (!unlock) {
         renderGate();
@@ -901,7 +991,7 @@
 
   (async function boot() {
     settings = await loadSettings();
-    if (!settings.captchaEnabled) {
+    if (settings.gate === "none") {
       renderSettings();
       return;
     }

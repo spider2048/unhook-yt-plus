@@ -457,6 +457,25 @@ canvas.captcha {
   margin-top: 14px;
 }
 
+/* Urge timer gate */
+.timer-count {
+  margin: 18px 0 6px;
+  font-size: 44px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.timer-msg {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-style: italic;
+  text-align: center;
+  min-height: 1.5em;
+}
+
 .field-hint {
   color: var(--muted);
   font-size: 12.5px;

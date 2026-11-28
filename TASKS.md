@@ -3,9 +3,9 @@
 ## Captcha Page
 
 - [x] The buttons don't have padding after the captcha text box
-- [ ] We need a time-based blocking too (like a timer with 120s or so, to stop urges, timer resets when window loses focus)
-    - [ ] The timer can say "deep breath" or stuff that should divert away the user
-    - Deferred for now per user decision.
+- [x] We need a time-based blocking too (like a timer with 120s or so, to stop urges, timer resets when window loses focus)
+    - [x] The timer can say "deep breath" or stuff that should divert away the user
+    - Implemented as the urge-timer gate: a dropdown in Extension options chooses between No gate / Captcha code / Urge timer. The timer counts down (30s/1m/2m/5m), resets whenever the window loses focus, and rotates diversion messages. Legacy captchaEnabled users map to the captcha gate.
 
 ## Channel Blocking
 
@@ -24,3 +24,8 @@
 
 - [x] Track watch time by channel, by video (`src/shared/watchtime.js`, 30-day retention, counts only while a video plays and the tab is visible)
 - [x] Block profiles when the time is hit (per-profile "Daily time limit (minutes)"; once today's watched time reaches it, the profile's channels block on every surface)
+- [ ] **DISABLED for now** (user decision): tracking only runs when `storage.local.timeTrackingEnabled` is true (default false), and the Time tracking section is hidden in the options page. Code stays for a later re-enable.
+
+## Follow-ups from testing
+
+- [x] Thumbnails were not exactly square (4px rounding left); now 0px, verified all 0px on the home feed.

@@ -34,7 +34,8 @@
     redirected: false,
     hint: null,
     playlistHint: null,
-    watchTime: { days: {} }
+    watchTime: { days: {} },
+    timeTrackingEnabled: false
   };
 
   /* Unflushed watch seconds accumulated by the heartbeat (see below). */
@@ -808,6 +809,8 @@
    * tab is visible, accrue one second per tick. The buffer flushes every
    * 15s and on navigation/hide, so storage sees at most ~4 writes/min. */
   var heartbeat = setInterval(function () {
+    /* time tracking is disabled for now; the flag stays so it can return */
+    if (!state.timeTrackingEnabled) return;
     if (!state.ready || state.redirected) return;
     if (!isWatchPage()) return;
     if (document.visibilityState !== "visible") return;
@@ -953,7 +956,7 @@
 
   injectStyle();
 
-  var STORAGE_DEFAULTS = { profiles: null, blockedChannels: [], behavior: {}, behaviorGroups: {}, showBlockButtons: true, watchTime: null };
+  var STORAGE_DEFAULTS = { profiles: null, blockedChannels: [], behavior: {}, behaviorGroups: {}, showBlockButtons: true, watchTime: null, timeTrackingEnabled: false };
 
   chrome.storage.local.get(STORAGE_DEFAULTS, function (stored) {
     state.profiles = profilesMod.migrate(stored);
@@ -961,6 +964,7 @@
     state.behaviorGroups = behaviorMod.normalizeGroups(stored.behaviorGroups);
     state.showBlockButtons = stored.showBlockButtons !== false;
     state.watchTime = watchtimeMod.normalize(stored.watchTime);
+    state.timeTrackingEnabled = stored.timeTrackingEnabled === true;
     state.ready = true;
     scan();
   });
@@ -972,7 +976,7 @@
       if (!state.showBlockButtons) removeBlockButtons();
       scheduleScan();
     }
-    if (!changes.profiles && !changes.blockedChannels && !changes.behavior && !changes.behaviorGroups && !changes.watchTime) return;
+    if (!changes.profiles && !changes.blockedChannels && !changes.behavior && !changes.behaviorGroups && !changes.watchTime && !changes.timeTrackingEnabled) return;
     chrome.storage.local.get(STORAGE_DEFAULTS, function (fresh) {
       if (changes.profiles || changes.blockedChannels) {
         state.profiles = profilesMod.migrate(fresh);
@@ -980,6 +984,9 @@
       }
       if (changes.watchTime) {
         state.watchTime = watchtimeMod.normalize(fresh.watchTime);
+      }
+      if (changes.timeTrackingEnabled) {
+        state.timeTrackingEnabled = fresh.timeTrackingEnabled === true;
       }
       if (changes.behavior || changes.behaviorGroups) {
         state.behavior = behaviorMod.normalizeBehavior(fresh.behavior);

@@ -271,7 +271,7 @@
       "ytd-thumbnail",
       "ytd-mini-thumbnail-renderer",
       "ytm-shorts-lockup-view-model .shortsLockupViewModelHost"
-    ], "border-radius: 4px !important")
+    ], "border-radius: 0 !important")
   });
 
   /* ------------------------------------------------------------------ *
