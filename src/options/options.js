@@ -12,9 +12,8 @@
   var matching = globalThis.YCB.matching;
   var captcha = globalThis.YCB.captcha;
   var profilesMod = globalThis.YCB.profiles;
-  var watchtimeMod = globalThis.YCB.watchtime;
 
-  var DEFAULTS = { profiles: null, blockedChannels: [], captchaEnabled: false, settingsGate: "none", timerSeconds: 120, captchaLength: 32, unlockMinutes: 5, behavior: {}, showBlockButtons: true, timeTrackingEnabled: false, thumbnailMode: "off" };
+  var DEFAULTS = { profiles: null, blockedChannels: [], captchaEnabled: false, settingsGate: "none", timerSeconds: 120, captchaLength: 32, unlockMinutes: 5, behavior: {}, showBlockButtons: true, thumbnailMode: "off" };
 
   /* Unhook-style YouTube behavior toggles. Off by default; content-script
    * wiring lives in src/content/behaviors-*.js. `parent` marks a feature
@@ -166,7 +165,6 @@
       timerSeconds: TIMER_CHOICES.indexOf(Number(stored.timerSeconds)) >= 0
         ? Number(stored.timerSeconds)
         : 120,
-      timeTrackingEnabled: stored.timeTrackingEnabled === true,
       thumbnailMode: ["off", "desaturated", "grayscale", "hidden"].indexOf(stored.thumbnailMode) >= 0
         ? stored.thumbnailMode
         : "off",
@@ -498,11 +496,9 @@
     var title = app.querySelector("#profile-title");
     var name = app.querySelector("#profile-name");
     var enabled = app.querySelector("#profile-enabled");
-    var timeLimit = app.querySelector("#profile-time-limit");
     if (title) title.textContent = profile.name;
     if (name) name.value = profile.name;
     if (enabled) enabled.checked = !!profile.enabled;
-    if (timeLimit) timeLimit.value = String(Number(profile.timeLimitMinutes) > 0 ? Math.floor(Number(profile.timeLimitMinutes)) : 0);
   }
 
   function renderProfileBar() {
@@ -578,66 +574,6 @@
       if (!box) continue;
       box.checked = profile.options[surface] !== false;
     }
-  }
-
-  /* ------------------------------------------------------ time tracking UI */
-
-  function fillTimeTable(table, rows, cells) {
-    var body = table ? table.querySelector("tbody") : null;
-    if (!body) return;
-    body.replaceChildren();
-    rows.forEach(function (row) {
-      var tr = document.createElement("tr");
-      cells(row).forEach(function (cell) {
-        var td = document.createElement("td");
-        td.textContent = cell;
-        tr.appendChild(td);
-      });
-      body.appendChild(tr);
-    });
-  }
-
-  function renderTimeTracking() {
-    chrome.storage.local.get({ watchTime: null }, function (stored) {
-      var wt = watchtimeMod.normalize(stored.watchTime);
-      var todayKey = watchtimeMod.dayKey();
-
-      var todayNode = app.querySelector("#time-today");
-      if (todayNode) {
-        todayNode.textContent = "Watched today: " +
-          watchtimeMod.formatDuration(watchtimeMod.secondsForDay(wt.days, todayKey));
-      }
-
-      var channels = watchtimeMod.channelTotals(wt.days, todayKey);
-      channels.sort(function (a, b) { return b.all - a.all; });
-      fillTimeTable(app.querySelector("#time-channels"), channels, function (row) {
-        return [row.name, watchtimeMod.formatDuration(row.today), watchtimeMod.formatDuration(row.all)];
-      });
-      var channelsEmpty = app.querySelector("#time-channels-empty");
-      if (channelsEmpty) channelsEmpty.hidden = channels.length > 0;
-      var channelsTable = app.querySelector("#time-channels");
-      if (channelsTable) channelsTable.hidden = channels.length === 0;
-
-      var videos = watchtimeMod.videoTotals(wt.days, todayKey).slice(0, 10);
-      fillTimeTable(app.querySelector("#time-videos"), videos, function (row) {
-        return [row.title || row.id, watchtimeMod.formatDuration(row.sec)];
-      });
-      var videosEmpty = app.querySelector("#time-videos-empty");
-      if (videosEmpty) videosEmpty.hidden = videos.length > 0;
-      var videosTable = app.querySelector("#time-videos");
-      if (videosTable) videosTable.hidden = videos.length === 0;
-    });
-  }
-
-  function bindTimeTracking() {
-    var clear = app.querySelector("#time-clear");
-    if (!clear) return;
-    clear.addEventListener("click", function () {
-      if (!window.confirm("Delete all recorded watch time? This cannot be undone.")) return;
-      chrome.storage.local.remove("watchTime", function () {
-        renderTimeTracking();
-      });
-    });
   }
 
   /* ---------------------------------------------------- YouTube behavior UI */
@@ -821,7 +757,6 @@
         button.addEventListener("click", function () {
           var target = button.getAttribute("data-nav");
           activateSection(target);
-          if (target === "time" && settings.timeTrackingEnabled) renderTimeTracking();
           if (location.hash !== "#" + target) {
             history.replaceState(null, "", "#" + target);
           }
@@ -855,14 +790,6 @@
     renderProfileEditor();
     renderList();
     renderSurfaceOptions();
-    /* Time tracking is disabled for now: nothing renders unless the flag
-     * is flipped back on in storage. */
-    var timeNav = app.querySelector('.side-item[data-nav="time"]');
-    if (timeNav) timeNav.hidden = !settings.timeTrackingEnabled;
-    if (settings.timeTrackingEnabled) {
-      renderTimeTracking();
-      bindTimeTracking();
-    }
     renderBehavior();
     bindGroupSelects();
     bindNav();
@@ -894,20 +821,6 @@
       saveSettings();
       renderProfileBar();
     });
-
-    var timeLimitInput = app.querySelector("#profile-time-limit");
-    if (timeLimitInput) {
-      timeLimitInput.addEventListener("change", function () {
-        var value = Math.floor(Number(timeLimitInput.value));
-        if (!(value > 0)) value = 0;
-        currentProfile().timeLimitMinutes = Math.min(value, 1440);
-        timeLimitInput.value = String(currentProfile().timeLimitMinutes);
-        saveSettings();
-        setMsg(app.querySelector("#add-msg"), currentProfile().timeLimitMinutes
-          ? "Daily limit for \"" + currentProfile().name + "\" set to " + currentProfile().timeLimitMinutes + " minutes."
-          : "Daily limit removed for \"" + currentProfile().name + "\".", "ok");
-      });
-    }
 
     app.querySelector("#profile-delete").addEventListener("click", function () {
       if (settings.profiles.length <= 1) {

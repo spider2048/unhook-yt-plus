@@ -32,7 +32,6 @@
         "src/shared/matching.js",
         "src/shared/profiles.js",
         "src/shared/behavior.js",
-        "src/shared/watchtime.js",
         "src/content/behaviors-site.js",
         "src/content/behaviors-watch.js",
         "src/content/behaviors-extra.js",

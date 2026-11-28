@@ -69,7 +69,6 @@
         <p class="side-title">unhook-yt-plus</p>
         <button type="button" class="side-item" data-nav="behavior">YouTube behavior</button>
         <button type="button" class="side-item" data-nav="blocker">Channel blocker</button>
-        <button type="button" class="side-item" data-nav="time">Time tracking</button>
         <button type="button" class="side-item" data-nav="options">Extension options</button>
       </nav>
       <div class="content">
@@ -97,13 +96,6 @@
             <div class="row">
               <input id="profile-name" type="text" maxlength="60" autocomplete="off" spellcheck="false">
               <button type="submit" class="primary" id="profile-update">Update</button>
-            </div>
-          </div>
-          <div class="field">
-            <label for="profile-time-limit">Daily time limit (minutes)</label>
-            <div class="row">
-              <input id="profile-time-limit" type="number" min="0" max="1440" step="1" inputmode="numeric">
-              <span class="field-hint">0 = no limit. When today's watched time reaches this, the profile's channels block on every surface.</span>
             </div>
           </div>
         </form>
@@ -216,36 +208,6 @@
       </section>
       </div>
 
-      <div class="panel" data-panel="time" hidden>
-      <section class="card">
-        <header class="head">
-          <div>
-            <p class="eyebrow">Time tracking</p>
-            <h1>Watch time</h1>
-          </div>
-          <button type="button" class="ghost danger" id="time-clear">Clear history</button>
-        </header>
-        <p class="lede-small">
-          Watch time is counted only while a video actually plays and this tab is visible.
-          Data is stored locally in the browser, keeps the last 30 days, and never leaves your machine.
-          Set a profile's daily limit in its settings to block its channels once the time is hit.
-        </p>
-        <p id="time-today" class="time-today"></p>
-        <h2>By channel</h2>
-        <table id="time-channels" class="time-table">
-          <thead><tr><th>Channel</th><th>Today</th><th>30 days</th></tr></thead>
-          <tbody></tbody>
-        </table>
-        <p id="time-channels-empty" class="empty">No watch time recorded yet.</p>
-        <h2>Today's videos</h2>
-        <table id="time-videos" class="time-table">
-          <thead><tr><th>Video</th><th>Watched</th></tr></thead>
-          <tbody></tbody>
-        </table>
-        <p id="time-videos-empty" class="empty">Nothing watched today.</p>
-      </section>
-      </div>
-
       <div class="panel" data-panel="options" hidden>
       <section class="card">
         <header class="head">
@@ -303,7 +265,6 @@
     <script src="../shared/matching.js"></script>
     <script src="../shared/profiles.js"></script>
     <script src="../shared/captcha.js"></script>
-    <script src="../shared/watchtime.js"></script>
     <script src="options.js"></script>
   </body>
 </html>

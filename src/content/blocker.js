@@ -14,8 +14,7 @@
   var matching = globalThis.YCB && globalThis.YCB.matching;
   var profilesMod = globalThis.YCB && globalThis.YCB.profiles;
   var behaviorMod = globalThis.YCB && globalThis.YCB.behavior;
-  var watchtimeMod = globalThis.YCB && globalThis.YCB.watchtime;
-  if (!matching || !profilesMod || !behaviorMod || !watchtimeMod) return;
+  if (!matching || !profilesMod || !behaviorMod) return;
 
   var HIDDEN_ATTR = "data-ycb-hidden";
   var OFF_ATTR = "data-ycb-off";
@@ -33,38 +32,12 @@
     ready: false,
     redirected: false,
     hint: null,
-    playlistHint: null,
-    watchTime: { days: {} },
-    timeTrackingEnabled: false
+    playlistHint: null
   };
 
-  /* Unflushed watch seconds accumulated by the heartbeat (see below). */
-  var pending = { seconds: 0, channelKey: null, channelName: null, videoId: null, title: null };
-
-  /* Channel entries that apply to one surface right now. Profiles whose
-   * daily time budget is spent apply on every surface, regardless of their
-   * per-surface toggles. */
-  function timeHitProfiles() {
-    var out = [];
-    var watchedToday = watchtimeMod.secondsForDay(state.watchTime.days, watchtimeMod.dayKey());
-    for (var i = 0; i < state.profiles.length; i += 1) {
-      var profile = state.profiles[i];
-      if (!profile || profile.enabled === false) continue;
-      var limit = Number(profile.timeLimitMinutes);
-      if (!(limit > 0)) continue;
-      if (watchedToday < limit * 60) continue;
-      out.push(profile);
-    }
-    return out;
-  }
-
+  /* Channel entries that apply to one surface right now. */
   function entriesFor(surface) {
-    var entries = profilesMod.entriesForSurface(state.profiles, surface);
-    var hit = timeHitProfiles();
-    for (var i = 0; i < hit.length; i += 1) {
-      entries = entries.concat(Array.isArray(hit[i].channels) ? hit[i].channels : []);
-    }
-    return entries;
+    return profilesMod.entriesForSurface(state.profiles, surface);
   }
 
   /* ------------------------------------------------------------- behavior */
@@ -824,55 +797,6 @@
     return false;
   }
 
-  /* --------------------------------------------------------- watch time */
-
-  /* Heartbeat: while a video actually plays on a watch/shorts page and the
-   * tab is visible, accrue one second per tick. The buffer flushes every
-   * 15s and on navigation/hide, so storage sees at most ~4 writes/min. */
-  var heartbeat = setInterval(function () {
-    /* time tracking is disabled for now; the flag stays so it can return */
-    if (!state.timeTrackingEnabled) return;
-    if (!state.ready || state.redirected) return;
-    if (!isWatchPage()) return;
-    if (document.visibilityState !== "visible") return;
-    var video = document.querySelector("video");
-    if (!video || video.paused || video.ended) return;
-    var channel = mergedChannel();
-    var key = watchtimeMod.channelKeyOf(channel);
-    if (key) {
-      pending.channelKey = key;
-      pending.channelName = channel.name || null;
-    }
-    var videoId = currentVideoId();
-    if (videoId) {
-      pending.videoId = videoId;
-      pending.title = watchtimeMod.titleFromDocumentTitle(document.title);
-    }
-    pending.seconds += 1;
-    if (pending.seconds >= 15) flushWatchTime();
-  }, 1000);
-
-  function flushWatchTime() {
-    if (pending.seconds <= 0) return;
-    var batch = pending;
-    pending = { seconds: 0, channelKey: null, channelName: null, videoId: null, title: null };
-    chrome.storage.local.get({ watchTime: null }, function (stored) {
-      var wt = watchtimeMod.normalize(stored.watchTime);
-      watchtimeMod.addSeconds(
-        wt.days, watchtimeMod.dayKey(),
-        batch.channelKey, batch.videoId, batch.seconds,
-        batch.channelName, batch.title
-      );
-      watchtimeMod.prune(wt.days, watchtimeMod.KEEP_DAYS);
-      chrome.storage.local.set({ watchTime: wt });
-    });
-  }
-
-  document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "hidden") flushWatchTime();
-  });
-  window.addEventListener("pagehide", flushWatchTime);
-
   function scanSearch() {
     if (!isSearchPage()) return;
     var entries = entriesFor("search");
@@ -965,7 +889,6 @@
   });
 
   document.addEventListener("yt-navigate-finish", function () {
-    flushWatchTime();
     state.redirected = false;
     state.hint = null;
     state.playlistHint = null;
@@ -977,15 +900,13 @@
 
   injectStyle();
 
-  var STORAGE_DEFAULTS = { profiles: null, blockedChannels: [], behavior: {}, behaviorGroups: {}, showBlockButtons: true, watchTime: null, timeTrackingEnabled: false, thumbnailMode: "off" };
+  var STORAGE_DEFAULTS = { profiles: null, blockedChannels: [], behavior: {}, behaviorGroups: {}, showBlockButtons: true, thumbnailMode: "off" };
 
   chrome.storage.local.get(STORAGE_DEFAULTS, function (stored) {
     state.profiles = profilesMod.migrate(stored);
     state.behavior = behaviorMod.normalizeBehavior(stored.behavior);
     state.behaviorGroups = behaviorMod.normalizeGroups(stored.behaviorGroups);
     state.showBlockButtons = stored.showBlockButtons !== false;
-    state.watchTime = watchtimeMod.normalize(stored.watchTime);
-    state.timeTrackingEnabled = stored.timeTrackingEnabled === true;
     state.ready = true;
     applyThumbnailMode(stored.thumbnailMode);
     scan();
@@ -1002,17 +923,11 @@
         applyThumbnailMode(changes.thumbnailMode.newValue);
         scheduleScan();
       }
-      if (!changes.profiles && !changes.blockedChannels && !changes.behavior && !changes.behaviorGroups && !changes.watchTime && !changes.timeTrackingEnabled) return;
+      if (!changes.profiles && !changes.blockedChannels && !changes.behavior && !changes.behaviorGroups) return;
     chrome.storage.local.get(STORAGE_DEFAULTS, function (fresh) {
       if (changes.profiles || changes.blockedChannels) {
         state.profiles = profilesMod.migrate(fresh);
         clearHidden();
-      }
-      if (changes.watchTime) {
-        state.watchTime = watchtimeMod.normalize(fresh.watchTime);
-      }
-      if (changes.timeTrackingEnabled) {
-        state.timeTrackingEnabled = fresh.timeTrackingEnabled === true;
       }
       if (changes.thumbnailMode) {
         applyThumbnailMode(fresh.thumbnailMode);

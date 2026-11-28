@@ -22,9 +22,9 @@
 
 ## Time Tracking
 
-- [x] Track watch time by channel, by video (`src/shared/watchtime.js`, 30-day retention, counts only while a video plays and the tab is visible)
-- [x] Block profiles when the time is hit (per-profile "Daily time limit (minutes)"; once today's watched time reaches it, the profile's channels block on every surface)
-- [ ] **DISABLED for now** (user decision): tracking only runs when `storage.local.timeTrackingEnabled` is true (default false), and the Time tracking section is hidden in the options page. Code stays for a later re-enable.
+- [x] ~~Track watch time by channel, by video~~ REMOVED at user request along with the whole time-tracking stack.
+- [x] ~~Block profiles when the time is hit~~ REMOVED with it.
+- [x] REMOVED at user request (was disabled behind timeTrackingEnabled before full removal).
 
 ## Follow-ups from testing
 
