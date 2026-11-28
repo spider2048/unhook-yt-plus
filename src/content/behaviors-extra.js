@@ -232,13 +232,14 @@
       /* newer preview plumbing (logged live): the loader shell under
        * div#video-preview spawns before ytd-video-preview does */
       "ytd-video-preview-loader",
-      "ytd-app #video-preview",
-      /* the channel-page featured player: hovering any video on a channel
-       * page makes it play a short clip on repeat (logged live: play() on
-       * video.video-stream in #c4-player). Pausing is not enough, YouTube
-       * re-plays the loop, so it is hidden outright. */
-      "ytd-channel-video-player-renderer"
+      "ytd-app #video-preview"
     ]) + "\n" +
+      /* channel-page featured player: hovering it (or cards; logged live)
+       * makes it play a short clip on repeat. User decision: keep the
+       * player VISIBLE (frozen frame) but make it ignore hover entirely,
+       * instead of hiding it. The pause pass stops load-time autoplay. */
+      rule("hoverPreviews", "ytd-channel-video-player-renderer",
+        "pointer-events: none !important") + "\n" +
       /* with previews off, thumbnails stay visible but are not interactive:
        * no hover player and no click-through onto it. Titles stay clickable.
        * Covers both renderer generations: a#thumbnail (polymer) and the
