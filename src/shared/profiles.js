@@ -60,12 +60,17 @@
   function normalizeProfile(raw, fallbackName) {
     var rawProfile = raw && typeof raw === "object" ? raw : {};
     var channels = normalizeChannels(rawProfile.channels);
+    var limit = Number(rawProfile.timeLimitMinutes);
     return {
       id: text(rawProfile.id).trim() || uid(),
       name: text(rawProfile.name).trim().slice(0, 60) || fallbackName,
       enabled: rawProfile.enabled === false ? false : true,
       channels: channels,
-      options: normalizeOptions(rawProfile.options)
+      options: normalizeOptions(rawProfile.options),
+      /* daily watch-time budget in minutes; 0 = no limit. Once the total
+       * watched time for the day reaches this, the profile's entries apply
+       * on every surface ("block profile when the time is hit"). */
+      timeLimitMinutes: limit > 0 ? Math.floor(limit) : 0
     };
   }
 
@@ -99,7 +104,8 @@
       name: "Default",
       enabled: true,
       channels: legacy,
-      options: defaultOptions()
+      options: defaultOptions(),
+      timeLimitMinutes: 0
     }];
   }
 
@@ -143,7 +149,8 @@
         name: text(name).trim().slice(0, 60) || "Profile",
         enabled: true,
         channels: [],
-        options: defaultOptions()
+        options: defaultOptions(),
+        timeLimitMinutes: 0
       };
     }
   };

@@ -14,7 +14,8 @@
   var matching = globalThis.YCB && globalThis.YCB.matching;
   var profilesMod = globalThis.YCB && globalThis.YCB.profiles;
   var behaviorMod = globalThis.YCB && globalThis.YCB.behavior;
-  if (!matching || !profilesMod || !behaviorMod) return;
+  var watchtimeMod = globalThis.YCB && globalThis.YCB.watchtime;
+  if (!matching || !profilesMod || !behaviorMod || !watchtimeMod) return;
 
   var HIDDEN_ATTR = "data-ycb-hidden";
   var OFF_ATTR = "data-ycb-off";
@@ -32,12 +33,37 @@
     ready: false,
     redirected: false,
     hint: null,
-    playlistHint: null
+    playlistHint: null,
+    watchTime: { days: {} }
   };
 
-  /* Channel entries that apply to one surface right now. */
+  /* Unflushed watch seconds accumulated by the heartbeat (see below). */
+  var pending = { seconds: 0, channelKey: null, channelName: null, videoId: null, title: null };
+
+  /* Channel entries that apply to one surface right now. Profiles whose
+   * daily time budget is spent apply on every surface, regardless of their
+   * per-surface toggles. */
+  function timeHitProfiles() {
+    var out = [];
+    var watchedToday = watchtimeMod.secondsForDay(state.watchTime.days, watchtimeMod.dayKey());
+    for (var i = 0; i < state.profiles.length; i += 1) {
+      var profile = state.profiles[i];
+      if (!profile || profile.enabled === false) continue;
+      var limit = Number(profile.timeLimitMinutes);
+      if (!(limit > 0)) continue;
+      if (watchedToday < limit * 60) continue;
+      out.push(profile);
+    }
+    return out;
+  }
+
   function entriesFor(surface) {
-    return profilesMod.entriesForSurface(state.profiles, surface);
+    var entries = profilesMod.entriesForSurface(state.profiles, surface);
+    var hit = timeHitProfiles();
+    for (var i = 0; i < hit.length; i += 1) {
+      entries = entries.concat(Array.isArray(hit[i].channels) ? hit[i].channels : []);
+    }
+    return entries;
   }
 
   /* ------------------------------------------------------------- behavior */
@@ -286,6 +312,26 @@
       if (card) card.removeAttribute(BUTTON_ATTR);
       buttons[i].remove();
     }
+    var owner = document.querySelector("ytd-watch-metadata #owner");
+    if (owner) owner.removeAttribute(BUTTON_ATTR);
+    var headerRow = document.querySelector(
+      ".ytPageHeaderViewModelContentMetadata .ytContentMetadataViewModelMetadataRow"
+    );
+    if (headerRow) headerRow.removeAttribute(BUTTON_ATTR);
+  }
+
+  function buildBlockButton(channel) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "ycb-block-btn";
+    button.textContent = "Block";
+    button.title = "Add channel to blocklist";
+    button.setAttribute("data-ycb-id", channel.id || "");
+    button.setAttribute("data-ycb-handle", channel.handle || "");
+    button.setAttribute("data-ycb-name", channel.name || "");
+    /* name-only pills must carry the name so the dialog add works */
+    if (!channel.id && !channel.handle) button.setAttribute("data-ycb-name-only", "1");
+    return button;
   }
 
   function addBlockButtons() {
@@ -293,6 +339,8 @@
       removeBlockButtons();
       return;
     }
+    addWatchBlockButton();
+    addChannelBlockButton();
     var cards = document.querySelectorAll(BLOCK_CARD_SEL);
     for (var i = 0; i < cards.length; i += 1) {
       var card = cards[i];
@@ -330,18 +378,57 @@
       }
       var nested = card.querySelectorAll(BLOCK_CARD_SEL);
       for (var j = 0; j < nested.length; j += 1) nested[j].setAttribute(BUTTON_ATTR, "1");
-      var button = document.createElement("button");
-      button.type = "button";
-      button.className = "ycb-block-btn";
-      button.textContent = "Block";
-      button.title = "Add channel to blocklist";
-      button.setAttribute("data-ycb-id", channel.id || "");
-      button.setAttribute("data-ycb-handle", channel.handle || "");
-      button.setAttribute("data-ycb-name", channel.name || "");
-      /* name-only pills must carry the name so the dialog add works */
-      if (!channel.id && !channel.handle) button.setAttribute("data-ycb-name-only", "1");
-      anchor.insertAdjacentElement("afterend", button);
+      anchor.insertAdjacentElement("afterend", buildBlockButton(channel));
     }
+  }
+
+  /* /watch pages: the video being watched is not a card renderer, so the
+   * pill lives next to the channel name in the owner row instead. */
+  function addWatchBlockButton() {
+    if (!isWatchPage() || location.pathname.indexOf("/shorts/") === 0) return;
+    var owner = document.querySelector("ytd-watch-metadata #owner");
+    if (!owner) return;
+    if (owner.getAttribute(BUTTON_ATTR) === "1") {
+      if (owner.querySelector(".ycb-block-btn")) return;
+      owner.removeAttribute(BUTTON_ATTR); /* YouTube re-rendered the row */
+    }
+    var anchor = firstIn(owner, [
+      "#channel-name a[href]",
+      "ytd-channel-name a[href]",
+      "#channel-name"
+    ]);
+    if (!anchor) return;
+    var channel = cardChannel(owner) || watchChannelFromDom();
+    if (!channel) return;
+    owner.setAttribute(BUTTON_ATTR, "1");
+    anchor.insertAdjacentElement("afterend", buildBlockButton(channel));
+  }
+
+  /* Channel pages: a pill for the channel itself. Grid cards on a channel
+   * page carry no owner row, so without this the page has no Block control
+   * at all (user report). New headers are yt-page-header-view-model with
+   * the handle in the content-metadata row; legacy headers use
+   * #channel-name. */
+  function addChannelBlockButton() {
+    if (!CHANNEL_PATH_RE.test(location.pathname)) return;
+    if (isWatchPage() || isHomePage() || isSearchPage()) return;
+    var row = document.querySelector(
+      ".ytPageHeaderViewModelContentMetadata .ytContentMetadataViewModelMetadataRow"
+    );
+    var container = row ||
+      document.querySelector("#page-header #channel-name") ||
+      document.querySelector("#channel-header #channel-name");
+    if (!container) return;
+    if (container.getAttribute(BUTTON_ATTR) === "1") {
+      if (container.querySelector(".ycb-block-btn")) return;
+      container.removeAttribute(BUTTON_ATTR); /* YouTube re-rendered it */
+    }
+    var channel = channelPageChannel();
+    if (!channel) return;
+    container.setAttribute(BUTTON_ATTR, "1");
+    var button = buildBlockButton(channel);
+    if (row) row.appendChild(button); /* inline with the handle */
+    else container.insertAdjacentElement("afterend", button);
   }
 
   document.addEventListener("click", function (event) {
@@ -715,6 +802,53 @@
     return false;
   }
 
+  /* --------------------------------------------------------- watch time */
+
+  /* Heartbeat: while a video actually plays on a watch/shorts page and the
+   * tab is visible, accrue one second per tick. The buffer flushes every
+   * 15s and on navigation/hide, so storage sees at most ~4 writes/min. */
+  var heartbeat = setInterval(function () {
+    if (!state.ready || state.redirected) return;
+    if (!isWatchPage()) return;
+    if (document.visibilityState !== "visible") return;
+    var video = document.querySelector("video");
+    if (!video || video.paused || video.ended) return;
+    var channel = mergedChannel();
+    var key = watchtimeMod.channelKeyOf(channel);
+    if (key) {
+      pending.channelKey = key;
+      pending.channelName = channel.name || null;
+    }
+    var videoId = currentVideoId();
+    if (videoId) {
+      pending.videoId = videoId;
+      pending.title = watchtimeMod.titleFromDocumentTitle(document.title);
+    }
+    pending.seconds += 1;
+    if (pending.seconds >= 15) flushWatchTime();
+  }, 1000);
+
+  function flushWatchTime() {
+    if (pending.seconds <= 0) return;
+    var batch = pending;
+    pending = { seconds: 0, channelKey: null, channelName: null, videoId: null, title: null };
+    chrome.storage.local.get({ watchTime: null }, function (stored) {
+      var wt = watchtimeMod.normalize(stored.watchTime);
+      watchtimeMod.addSeconds(
+        wt.days, watchtimeMod.dayKey(),
+        batch.channelKey, batch.videoId, batch.seconds,
+        batch.channelName, batch.title
+      );
+      watchtimeMod.prune(wt.days, watchtimeMod.KEEP_DAYS);
+      chrome.storage.local.set({ watchTime: wt });
+    });
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") flushWatchTime();
+  });
+  window.addEventListener("pagehide", flushWatchTime);
+
   function scanSearch() {
     if (!isSearchPage()) return;
     var entries = entriesFor("search");
@@ -807,6 +941,7 @@
   });
 
   document.addEventListener("yt-navigate-finish", function () {
+    flushWatchTime();
     state.redirected = false;
     state.hint = null;
     state.playlistHint = null;
@@ -818,13 +953,14 @@
 
   injectStyle();
 
-  var STORAGE_DEFAULTS = { profiles: null, blockedChannels: [], behavior: {}, behaviorGroups: {}, showBlockButtons: true };
+  var STORAGE_DEFAULTS = { profiles: null, blockedChannels: [], behavior: {}, behaviorGroups: {}, showBlockButtons: true, watchTime: null };
 
   chrome.storage.local.get(STORAGE_DEFAULTS, function (stored) {
     state.profiles = profilesMod.migrate(stored);
     state.behavior = behaviorMod.normalizeBehavior(stored.behavior);
     state.behaviorGroups = behaviorMod.normalizeGroups(stored.behaviorGroups);
     state.showBlockButtons = stored.showBlockButtons !== false;
+    state.watchTime = watchtimeMod.normalize(stored.watchTime);
     state.ready = true;
     scan();
   });
@@ -836,11 +972,14 @@
       if (!state.showBlockButtons) removeBlockButtons();
       scheduleScan();
     }
-    if (!changes.profiles && !changes.blockedChannels && !changes.behavior && !changes.behaviorGroups) return;
+    if (!changes.profiles && !changes.blockedChannels && !changes.behavior && !changes.behaviorGroups && !changes.watchTime) return;
     chrome.storage.local.get(STORAGE_DEFAULTS, function (fresh) {
       if (changes.profiles || changes.blockedChannels) {
         state.profiles = profilesMod.migrate(fresh);
         clearHidden();
+      }
+      if (changes.watchTime) {
+        state.watchTime = watchtimeMod.normalize(fresh.watchTime);
       }
       if (changes.behavior || changes.behaviorGroups) {
         state.behavior = behaviorMod.normalizeBehavior(fresh.behavior);

@@ -73,7 +73,18 @@
       'ytd-item-renderer:has(ytm-shorts-lockup-view-model)',
       /* guide + mini-guide sidebar entries, identified by href (locale-safe). */
       'ytd-guide-entry-renderer:has(a[href^="/shorts"])',
-      'ytd-mini-guide-entry-renderer:has(a[href^="/shorts"])'
+      'ytd-mini-guide-entry-renderer:has(a[href^="/shorts"])',
+      /* channel page tabs (Videos / Shorts / Live …): current builds render
+       * tp-yt-paper-tabs#tabs > yt-tab-shape[tab-title="Shorts"] with NO
+       * anchor at all (live-dumped), so :has(a) can never match; the
+       * tab-title attribute is the marker (English builds only; under-hide
+       * beats over-hide). :has(a[href]) variants cover older builds. */
+      'tp-yt-paper-tabs yt-tab-shape[tab-title="Shorts"]',
+      'tp-yt-paper-tabs yt-tab-shape:has(a[href*="/shorts"])',
+      'yt-tab-group-shape yt-tab-shape:has(a[href*="/shorts"])',
+      'ytd-tab-page-list-renderer yt-tab-shape-renderer:has(a[href*="/shorts"])',
+      'ytd-tab-page-list-renderer a[href*="/shorts"]',
+      'yt-tab-group-shape-renderer yt-tab-shape-renderer:has(a[href*="/shorts"])'
     ]),
     marker: guideShortsMarker,
     action: function (ctx) {
