@@ -349,6 +349,82 @@
   });
 
   /* ------------------------------------------------------------------ *
+   * evenedThumbnails — adaptive luminance evening. Each thumbnail is
+   * sampled on a 10px stride (point-sampled 1/10 canvas, user decision),
+   * its mean + p90 luminance drive a per-image brightness() correction
+   * (behavior.evenedCorrection), stacked on grayscale(1). Falls back to a
+   * uniform dim when the canvas read is blocked (tainted image).
+   * ------------------------------------------------------------------ */
+  var EVENED_ATTR = "data-ycb-evened";
+  var EVENED_SAMPLE_CANVAS = null;
+  var evenedInFlight = new WeakSet();
+
+  function evenedProcessImage(img) {
+    if (img.getAttribute(EVENED_ATTR) || evenedInFlight.has(img)) return;
+    if (!img.complete || !img.naturalWidth) {
+      evenedInFlight.add(img);
+      img.addEventListener("load", function () { evenedInFlight.delete(img); evenedProcessImage(img); }, { once: true });
+      return;
+    }
+    evenedInFlight.add(img);
+    var source = new Image();
+    source.crossOrigin = "anonymous";
+    source.onload = function () {
+      try {
+        var w = source.naturalWidth;
+        var h = source.naturalHeight;
+        if (!w || !h) throw new Error("empty");
+        if (!EVENED_SAMPLE_CANVAS) EVENED_SAMPLE_CANVAS = document.createElement("canvas");
+        var canvas = EVENED_SAMPLE_CANVAS;
+        var cw = Math.max(1, Math.ceil(w / 10));
+        var ch = Math.max(1, Math.ceil(h / 10));
+        canvas.width = cw;
+        canvas.height = ch;
+        var ctx2d = canvas.getContext("2d", { willReadFrequently: true });
+        ctx2d.imageSmoothingEnabled = false; /* point sampling = 10px stride */
+        ctx2d.drawImage(source, 0, 0, cw, ch);
+        var data = ctx2d.getImageData(0, 0, cw, ch).data;
+        var k = registry.evenedCorrection(data, cw * ch);
+        img.style.filter = "grayscale(1) brightness(" + k.toFixed(3) + ")";
+        img.setAttribute(EVENED_ATTR, k.toFixed(3));
+      } catch (error) {
+        /* tainted canvas or unreadable image: uniform dim fallback */
+        img.style.filter = "grayscale(1) brightness(0.8)";
+        img.setAttribute(EVENED_ATTR, "fallback");
+      } finally {
+        evenedInFlight.delete(img);
+      }
+    };
+    source.onerror = function () {
+      img.style.filter = "grayscale(1) brightness(0.8)";
+      img.setAttribute(EVENED_ATTR, "fallback");
+      evenedInFlight.delete(img);
+    };
+    source.src = img.currentSrc || img.src;
+  }
+
+  function evenedClear() {
+    var done = document.querySelectorAll("[" + EVENED_ATTR + "]");
+    for (var i = 0; i < done.length; i += 1) {
+      done[i].removeAttribute(EVENED_ATTR);
+      done[i].style.removeProperty("filter");
+    }
+  }
+
+  registry.register({
+    id: "evenedThumbnails",
+    css: cssFor("evenedThumbnails", THUMBNAIL_TEXT_NODES, "opacity: 0.55 !important"),
+    action: function () {
+      var images = document.querySelectorAll(
+        "a#thumbnail img, ytd-thumbnail img, ytd-mini-thumbnail-renderer img, " +
+        ".ytLockupViewModelContentImage img, " +
+        "ytm-shorts-lockup-view-model .shortsLockupViewModelHost img"
+      );
+      for (var i = 0; i < images.length; i += 1) evenedProcessImage(images[i]);
+    }
+  });
+
+  /* ------------------------------------------------------------------ *
    * annotations — legacy annotations are gone from YouTube (2019), so this
    * maps to the modern info-card teasers in the player. End-screen cards
    * (.ytp-ce-*) are a separate behavior (endScreenCards). Legacy rules are

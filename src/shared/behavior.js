@@ -155,6 +155,45 @@
 
   var MIX_RADIO_RE = /(?:^|[?&])list=RD(?!$)/;
 
+  /* Luminance-evening correction for one thumbnail.
+   * data: RGBA bytes from a stride-downsampled canvas (each pixel is one
+   * strided sample of the original). Returns the CSS brightness() factor
+   * that pulls the thumbnail toward EVENED_TARGET luminance, weighted by
+   * its bright patches (p90) so a dark thumb with a white blob is treated
+   * like the bright thumb it looks like. Clamped to keep images readable. */
+  var EVENED_TARGET = 0.42;
+  var EVENED_MIN = 0.45;
+  var EVENED_MAX = 1.5;
+
+  function evenedCorrection(data, count) {
+    var histogram = new Float64Array(256);
+    var total = 0;
+    for (var i = 0; i < count; i += 1) {
+      var o = i * 4;
+      /* Rec. 601 luma; alpha is opaque for thumbnails */
+      var luma = (0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2]) / 255;
+      var bin = luma >= 1 ? 255 : Math.floor(luma * 256);
+      histogram[bin] += 1;
+      total += 1;
+    }
+    if (!total) return 1;
+    var mean = 0;
+    var p90 = 0;
+    var seen = 0;
+    for (var b = 0; b < 256; b += 1) {
+      mean += (b / 255) * histogram[b];
+      if (!p90 && seen / total >= 0.9) p90 = b / 255;
+      seen += histogram[b];
+    }
+    p90 = p90 || 1;
+    mean /= total;
+    /* bright patches get half the say; the mean keeps dark thumbs sane */
+    var effective = 0.5 * mean + 0.5 * p90;
+    if (effective < 0.04) effective = 0.04;
+    var k = EVENED_TARGET / effective;
+    return Math.max(EVENED_MIN, Math.min(EVENED_MAX, k));
+  }
+
   /** True when a watch URL points at a YouTube Mix / radio playlist. */
   function isMixHref(href) {
     var value = text(href);
@@ -187,6 +226,7 @@
     IDS: IDS,
     GROUPS: GROUPS,
     DEFAULT_ON: DEFAULT_ON,
+    evenedCorrection: evenedCorrection,
     normalizeGroups: normalizeGroups,
     normalizeBehavior: normalizeBehavior,
     register: register,
