@@ -228,7 +228,16 @@
     id: "hoverPreviews", group: "watch",
     css: cssFor("hoverPreviews", [
       "ytd-video-preview",
-      "ytd-video-preview #inline-preview-player"
+      "ytd-video-preview #inline-preview-player",
+      /* newer preview plumbing (logged live): the loader shell under
+       * div#video-preview spawns before ytd-video-preview does */
+      "ytd-video-preview-loader",
+      "ytd-app #video-preview",
+      /* the channel-page featured player: hovering any video on a channel
+       * page makes it play a short clip on repeat (logged live: play() on
+       * video.video-stream in #c4-player). Pausing is not enough, YouTube
+       * re-plays the loop, so it is hidden outright. */
+      "ytd-channel-video-player-renderer"
     ]) + "\n" +
       /* with previews off, thumbnails stay visible but are not interactive:
        * no hover player and no click-through onto it. Titles stay clickable.
