@@ -290,16 +290,36 @@
     "ytm-shorts-lockup-view-model .shortsLockupViewModelHost"
   ];
 
+  /* Card text containers: dimmed alongside the filter so the white titles
+   * fade to gray (user request). Opacity beats color overrides because it
+   * dims every text color YouTube uses without knowing its variables.
+   * Live-dumped markup: yt-lockup-view-model text lives in
+   * yt-lockup-metadata-view-model (class ytLockupMetadataViewModelHost);
+   * polymer renderers use #details / #content-wrapper. */
+  var THUMBNAIL_TEXT_NODES = [
+    "ytd-rich-item-renderer #details",
+    "ytd-grid-video-renderer #details",
+    "ytd-video-renderer #details",
+    "ytd-compact-video-renderer #content-wrapper",
+    "ytd-compact-video-renderer #content",
+    "ytd-reel-item-renderer #details",
+    "ytd-playlist-renderer #details",
+    "ytd-channel-renderer #details",
+    "yt-lockup-view-model yt-lockup-metadata-view-model"
+  ];
+
   registry.register({
     id: "desaturateThumbnails",
     css: cssFor("desaturateThumbnails", THUMBNAIL_IMAGE_NODES,
-      "filter: saturate(0.35) !important")
+      "filter: saturate(0.35) !important; opacity: 0.65 !important") + "\n" +
+      cssFor("desaturateThumbnails", THUMBNAIL_TEXT_NODES, "opacity: 0.55 !important")
   });
 
   registry.register({
     id: "grayscaleThumbnails",
     css: cssFor("grayscaleThumbnails", THUMBNAIL_IMAGE_NODES,
-      "filter: grayscale(1) !important")
+      "filter: grayscale(1) !important; opacity: 0.65 !important") + "\n" +
+      cssFor("grayscaleThumbnails", THUMBNAIL_TEXT_NODES, "opacity: 0.55 !important")
   });
 
   registry.register({
