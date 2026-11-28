@@ -399,6 +399,7 @@ label {
 }
 
 input[type="text"],
+input[type="number"],
 select {
   width: 100%;
   padding: 11px 13px;
@@ -449,6 +450,73 @@ canvas.captcha {
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
+}
+
+/* Gate form: breathing room between the code input and its buttons. */
+.gate form .row {
+  margin-top: 14px;
+}
+
+/* Urge timer gate */
+.timer-count {
+  margin: 18px 0 6px;
+  font-size: 44px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+.timer-msg {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-style: italic;
+  text-align: center;
+  min-height: 1.5em;
+}
+
+.field-hint {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+/* Time tracking tables */
+.time-today {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.time-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.time-table th {
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+
+.time-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.time-table td + td,
+.time-table th + th {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .msg {

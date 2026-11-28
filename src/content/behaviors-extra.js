@@ -73,7 +73,18 @@
       'ytd-item-renderer:has(ytm-shorts-lockup-view-model)',
       /* guide + mini-guide sidebar entries, identified by href (locale-safe). */
       'ytd-guide-entry-renderer:has(a[href^="/shorts"])',
-      'ytd-mini-guide-entry-renderer:has(a[href^="/shorts"])'
+      'ytd-mini-guide-entry-renderer:has(a[href^="/shorts"])',
+      /* channel page tabs (Videos / Shorts / Live …): current builds render
+       * tp-yt-paper-tabs#tabs > yt-tab-shape[tab-title="Shorts"] with NO
+       * anchor at all (live-dumped), so :has(a) can never match; the
+       * tab-title attribute is the marker (English builds only; under-hide
+       * beats over-hide). :has(a[href]) variants cover older builds. */
+      'tp-yt-paper-tabs yt-tab-shape[tab-title="Shorts"]',
+      'tp-yt-paper-tabs yt-tab-shape:has(a[href*="/shorts"])',
+      'yt-tab-group-shape yt-tab-shape:has(a[href*="/shorts"])',
+      'ytd-tab-page-list-renderer yt-tab-shape-renderer:has(a[href*="/shorts"])',
+      'ytd-tab-page-list-renderer a[href*="/shorts"]',
+      'yt-tab-group-shape-renderer yt-tab-shape-renderer:has(a[href*="/shorts"])'
     ]),
     marker: guideShortsMarker,
     action: function (ctx) {
@@ -217,8 +228,18 @@
     id: "hoverPreviews", group: "watch",
     css: cssFor("hoverPreviews", [
       "ytd-video-preview",
-      "ytd-video-preview #inline-preview-player"
+      "ytd-video-preview #inline-preview-player",
+      /* newer preview plumbing (logged live): the loader shell under
+       * div#video-preview spawns before ytd-video-preview does */
+      "ytd-video-preview-loader",
+      "ytd-app #video-preview"
     ]) + "\n" +
+      /* channel-page featured player: hovering it (or cards; logged live)
+       * makes it play a short clip on repeat. User decision: keep the
+       * player VISIBLE (frozen frame) but make it ignore hover entirely,
+       * instead of hiding it. The pause pass stops load-time autoplay. */
+      rule("hoverPreviews", "ytd-channel-video-player-renderer",
+        "pointer-events: none !important") + "\n" +
       /* with previews off, thumbnails stay visible but are not interactive:
        * no hover player and no click-through onto it. Titles stay clickable.
        * Covers both renderer generations: a#thumbnail (polymer) and the
@@ -234,14 +255,21 @@
       rule("hoverPreviews", "ytm-shorts-lockup-view-model a",
         "pointer-events: none !important"),
     action: function () {
-      var preview = document.querySelector("ytd-video-preview");
-      if (!preview) return;
-      var videos = preview.querySelectorAll("video");
-      for (var i = 0; i < videos.length; i += 1) {
-        try {
-          if (!videos[i].paused) videos[i].pause();
-        } catch (error) {
-          /* ignore */
+      /* the inline hover preview plus the channel-page featured-video
+       * player (#c4-player), which autoplays muted on page load and
+       * reads as "a preview shows up on hover" (user report). The main
+       * watch player (#movie_player) is deliberately untouched. */
+      var players = document.querySelectorAll(
+        "ytd-video-preview, ytd-channel-video-player-renderer"
+      );
+      for (var i = 0; i < players.length; i += 1) {
+        var videos = players[i].querySelectorAll("video");
+        for (var j = 0; j < videos.length; j += 1) {
+          try {
+            if (!videos[j].paused) videos[j].pause();
+          } catch (error) {
+            /* ignore */
+          }
         }
       }
     }
@@ -260,7 +288,64 @@
       "ytd-thumbnail",
       "ytd-mini-thumbnail-renderer",
       "ytm-shorts-lockup-view-model .shortsLockupViewModelHost"
-    ], "border-radius: 4px !important")
+    ], "border-radius: 0 !important")
+  });
+
+  /* ------------------------------------------------------------------ *
+   * Thumbnail appearance modes. Exactly one is enabled at a time; the
+   * mode lives in storage.local.thumbnailMode and blocker.js derives the
+   * single enabled id from it, so these can never conflict (no grayscale
+   * while hidden). Ungrouped on purpose: the dropdown is the control.
+   * CPU note: hidden is cheapest (display:none, no paint); grayscale and
+   * desaturated are the same cost (one GPU filter pass per thumbnail).
+   * ------------------------------------------------------------------ */
+  var THUMBNAIL_IMAGE_NODES = [
+    "a#thumbnail",
+    "ytd-thumbnail",
+    "ytd-mini-thumbnail-renderer",
+    ".ytLockupViewModelContentImage",
+    "ytm-shorts-lockup-view-model .shortsLockupViewModelHost"
+  ];
+
+  /* Card text leaves: dimmed alongside the filter so the white titles fade
+   * to gray (user request). Deliberately LEAF nodes, not whole containers:
+   * the Block pill is a sibling button inside the byline, and an ancestor
+   * opacity would dim it into invisibility on the dark background (user
+   * report: no Block button in /results). Opacity on text leaves beats
+   * color overrides because it dims every color YouTube uses. */
+  var THUMBNAIL_TEXT_NODES = [
+    "#video-title",
+    "yt-lockup-view-model h3",
+    "yt-lockup-view-model .ytContentMetadataViewModelMetadataRow span",
+    "ytd-rich-item-renderer h3",
+    "ytd-rich-item-renderer #metadata-line span",
+    "ytd-grid-video-renderer h3",
+    "ytd-video-renderer h3",
+    "ytd-video-renderer #metadata-line span",
+    "ytd-compact-video-renderer h3",
+    "ytd-compact-video-renderer #metadata span",
+    "ytd-reel-item-renderer h3",
+    "ytd-playlist-renderer h3",
+    "ytd-channel-renderer h3"
+  ];
+
+  registry.register({
+    id: "desaturateThumbnails",
+    css: cssFor("desaturateThumbnails", THUMBNAIL_IMAGE_NODES,
+      "filter: saturate(0.35) !important; opacity: 0.65 !important") + "\n" +
+      cssFor("desaturateThumbnails", THUMBNAIL_TEXT_NODES, "opacity: 0.55 !important")
+  });
+
+  registry.register({
+    id: "grayscaleThumbnails",
+    css: cssFor("grayscaleThumbnails", THUMBNAIL_IMAGE_NODES,
+      "filter: grayscale(1) !important; opacity: 0.65 !important") + "\n" +
+      cssFor("grayscaleThumbnails", THUMBNAIL_TEXT_NODES, "opacity: 0.55 !important")
+  });
+
+  registry.register({
+    id: "hideThumbnails",
+    css: cssFor("hideThumbnails", THUMBNAIL_IMAGE_NODES)
   });
 
   /* ------------------------------------------------------------------ *

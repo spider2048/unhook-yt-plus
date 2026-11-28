@@ -50,6 +50,19 @@
       </section>
     </template>
 
+    <template id="timer-template">
+      <section class="card gate">
+        <p class="eyebrow">unhook-yt-plus</p>
+        <h1>Take a short pause</h1>
+        <p class="lede">
+          The settings open when the countdown ends. Switching away from this window resets the
+          timer; that is the point.
+        </p>
+        <p id="timer-count" class="timer-count">2:00</p>
+        <p id="timer-msg" class="timer-msg">Take a deep breath.</p>
+      </section>
+    </template>
+
     <template id="settings-template">
       <div class="shell">
       <nav class="sidebar" aria-label="Settings sections">
@@ -203,18 +216,28 @@
             <h1>Options</h1>
           </div>
         </header>
-        <div class="field captcha-enable-field">
-          <label class="toggle" for="captcha-enabled">
-            <input type="checkbox" id="captcha-enabled">
-            <span>Enable captcha code</span>
-          </label>
-          <p class="hint">When on, the settings above are locked behind the drawn code until the unlock timer runs out. Takes effect the next time the settings page opens.</p>
-        </div>
         <div class="field">
+          <label for="settings-gate">Settings gate</label>
+          <select id="settings-gate">
+            <option value="none">No gate</option>
+            <option value="captcha">Captcha code</option>
+            <option value="timer">Urge timer</option>
+          </select>
+        </div>
+        <div class="field" id="captcha-length-field" hidden>
           <label for="captcha-length">Captcha code length</label>
           <select id="captcha-length">
             <option value="32">32 characters</option>
             <option value="64">64 characters</option>
+          </select>
+        </div>
+        <div class="field" id="timer-seconds-field" hidden>
+          <label for="timer-seconds">Urge timer duration</label>
+          <select id="timer-seconds">
+            <option value="30">30 seconds</option>
+            <option value="60">1 minute</option>
+            <option value="120">2 minutes</option>
+            <option value="300">5 minutes</option>
           </select>
         </div>
         <div class="field">
@@ -227,7 +250,9 @@
           </select>
         </div>
         <p class="note">
-          Changes save immediately. Profiles you mark Active all apply at once: their channels are
+          Changes save immediately. The gate runs when the settings page opens: the captcha asks
+          for a drawn code, the urge timer makes you wait out a countdown that resets whenever the
+          window loses focus. Profiles you mark Active all apply at once: their channels are
           hidden on the home feed and search results, their channel pages are blocked, and their
           videos (including Shorts, if you tick it) redirect to a blocked page.
         </p>

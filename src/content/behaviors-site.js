@@ -178,7 +178,13 @@
     id: "subscriptions", group: "nav",
     css: cssFor("subscriptions", [
       'ytd-guide-entry-renderer:has(a[href*="/feed/subscriptions"])',
-      'ytd-mini-guide-entry-renderer:has(a[href*="/feed/subscriptions"])'
+      'ytd-mini-guide-entry-renderer:has(a[href*="/feed/subscriptions"])',
+      /* the Subscriptions channel list: the only guide section whose entries
+       * link straight to channels rather than feeds or store pages */
+      'ytd-guide-section-renderer:has(ytd-guide-entry-renderer a[href^="/@"])',
+      'ytd-guide-section-renderer:has(ytd-guide-entry-renderer a[href^="/channel/"])',
+      'ytd-guide-section-renderer:has(ytd-guide-entry-renderer a[href^="/c/"])',
+      'ytd-guide-section-renderer:has(ytd-guide-entry-renderer a[href^="/user/"])'
     ])
   });
 
