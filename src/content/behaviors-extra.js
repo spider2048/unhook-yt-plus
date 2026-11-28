@@ -290,22 +290,26 @@
     "ytm-shorts-lockup-view-model .shortsLockupViewModelHost"
   ];
 
-  /* Card text containers: dimmed alongside the filter so the white titles
-   * fade to gray (user request). Opacity beats color overrides because it
-   * dims every text color YouTube uses without knowing its variables.
-   * Live-dumped markup: yt-lockup-view-model text lives in
-   * yt-lockup-metadata-view-model (class ytLockupMetadataViewModelHost);
-   * polymer renderers use #details / #content-wrapper. */
+  /* Card text leaves: dimmed alongside the filter so the white titles fade
+   * to gray (user request). Deliberately LEAF nodes, not whole containers:
+   * the Block pill is a sibling button inside the byline, and an ancestor
+   * opacity would dim it into invisibility on the dark background (user
+   * report: no Block button in /results). Opacity on text leaves beats
+   * color overrides because it dims every color YouTube uses. */
   var THUMBNAIL_TEXT_NODES = [
-    "ytd-rich-item-renderer #details",
-    "ytd-grid-video-renderer #details",
-    "ytd-video-renderer #details",
-    "ytd-compact-video-renderer #content-wrapper",
-    "ytd-compact-video-renderer #content",
-    "ytd-reel-item-renderer #details",
-    "ytd-playlist-renderer #details",
-    "ytd-channel-renderer #details",
-    "yt-lockup-view-model yt-lockup-metadata-view-model"
+    "#video-title",
+    "yt-lockup-view-model h3",
+    "yt-lockup-view-model .ytContentMetadataViewModelMetadataRow span",
+    "ytd-rich-item-renderer h3",
+    "ytd-rich-item-renderer #metadata-line span",
+    "ytd-grid-video-renderer h3",
+    "ytd-video-renderer h3",
+    "ytd-video-renderer #metadata-line span",
+    "ytd-compact-video-renderer h3",
+    "ytd-compact-video-renderer #metadata span",
+    "ytd-reel-item-renderer h3",
+    "ytd-playlist-renderer h3",
+    "ytd-channel-renderer h3"
   ];
 
   registry.register({
