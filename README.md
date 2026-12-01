@@ -88,9 +88,6 @@ hide the usual clutter; the differences are in channels, profiles and trust.
 3. Turn on Developer mode, click "Load unpacked" and select the unzipped
    folder.
 
-The `.crx` asset exists for managed installs; Chrome blocks local `.crx`
-drag-and-drop installs for regular users, so use the zip.
-
 ## Roadmap
 
 - Per-channel analytics: watch time, impressions and blocked attempts, all
@@ -107,8 +104,8 @@ npm test
 
 Unit tests run with node:test and cover the shared modules (channel matching,
 profiles, behavior registry, captcha). Pushing a `v*` tag triggers a GitHub
-Actions workflow that runs the tests, packs a signed `.crx` and attaches it
-with an unpacked zip to a GitHub release.
+Actions workflow that runs the tests and attaches an unpacked zip to a GitHub
+release. No `.crx` is published.
 
 ## Notes
 
