@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "unhook-yt-plus",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Hide blocked channels from the YouTube home feed and stop their videos from playing.",
   "minimum_chrome_version": "111",
   "permissions": ["storage", "contextMenus"],
